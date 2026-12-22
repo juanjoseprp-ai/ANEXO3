@@ -130,7 +130,7 @@ function abrir(id){const e=D.est.find(x=>x.id==id);if(!e)return;cur=id;
  <h2>Docente</h2>${inp("doc","Nombres y apellidos")}${inp("dni","DNI")}<p><button class="p" data-send="1">Enviar resultados</button></p>`;
  save();draw()}
 
-$("form").oninput=e=>{const t=e.target,k=t.dataset.k;if(!k)return;D.fichas[cur][k]=t.type=="checkbox"?t.checked:t.value;const f=D.fichas[cur];f.edit=true;if(f.env){delete f.env;draw()}save()};
+$("form").oninput=e=>{const t=e.target,k=t.dataset.k;if(!k)return;D.fichas[cur][k]=t.type=="checkbox"?t.checked:t.value;const f=D.fichas[cur];f.edit=true;if(f.env){delete f.env;draw()}save();sube(cur)};
 
 async function pdf(id){const{PDFDocument,StandardFonts}=PDFLib,f=D.fichas[id],doc=await PDFDocument.load(PDF),font=await doc.embedFont(StandardFonts.Helvetica),P=doc.getPages();
  const box=(p,x0,y0,x1,y1,txt)=>{txt=String(txt??"").replace(/\s+/g," ").replace(/[^\x20-\x7E\xA0-\xFF]/g,"").trim();if(!txt)return;
@@ -181,11 +181,20 @@ function sesion(){if(!db)return $("ses").textContent="Modo local (Firebase sin c
  $("ses").innerHTML=user?`${H(user.email)} <button id="out">Salir</button>`:'<input id="em" type="email" placeholder="Correo"> <input id="pw" type="password" placeholder="Contraseña"> <button id="in">Ingresar</button>';
  if(user)$("out").onclick=async()=>{if(Object.values(D.fichas).some(f=>f.edit)&&!confirm("Hay fichas sin enviar que se perderán. ¿Salir?"))return;await auth.signOut();try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
  else $("in").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>say("No se pudo ingresar. Revise correo y contraseña. Detalle: "+e.code))}
+const relojes={};
+function sube(id){clearTimeout(relojes[id]);relojes[id]=setTimeout(async()=>{const f=D.fichas[id];if(!db||!user||!f?.edit)return;const antes=JSON.stringify(f),d={...f,por:user.email};delete d.edit;
+ try{await db.collection("fichas").doc(id).set(d);if(JSON.stringify(D.fichas[id])==antes){D.fichas[id].edit=false;save()}}catch(e){say("No se pudo sincronizar: "+(e.code||e.message))}},800)}
+function refresca(){const f=D.fichas[cur];if(f)$("form").querySelectorAll("[data-k]").forEach(i=>{if(i===document.activeElement)return;const v=f[i.dataset.k];if(i.type=="checkbox")i.checked=!!v;else if(i.type=="radio")i.checked=v===i.value;else i.value=v??""})}
 async function traer(){rol=(await db.doc("usuarios/"+user.uid).get()).data()?.rol;
- const al=await db.collection("alumnos").get(),fi=await db.collection("fichas").get();
- if(al.size){D.est=[];D.notas={};al.forEach(x=>{const{est,notas}=x.data();D.est.push(est);if(notas)D.notas[x.id]=notas});D.est.sort(orden)}
- else if(rol!="admin")D={est:[],notas:{},fichas:{}};
- fi.forEach(x=>{if(!D.fichas[x.id]?.edit)D.fichas[x.id]=x.data()});save();draw();say(`Datos actualizados: ${D.est.length} estudiantes.`)}
+ const err=e=>say(`No se pudo leer Firebase (${e.code||e.message}). Su UID es: ${user.uid}. Revise las reglas y el documento usuarios/${user.uid}.`);
+ db.collection("alumnos").onSnapshot(al=>{if(al.size){D.est=[];D.notas={};al.forEach(x=>{const{est,notas}=x.data();D.est.push(est);if(notas)D.notas[x.id]=notas});D.est.sort(orden)}else if(rol!="admin"){D.est=[];D.notas={}}
+  save();draw();say(`Conectado en tiempo real: ${D.est.length} estudiantes.`)},err);
+ let primera=true;
+ db.collection("fichas").onSnapshot(s=>{s.docChanges().forEach(c=>{const id=c.doc.id;
+   if(c.type=="removed"){delete D.fichas[id];if(id==cur){cur=null;$("form").textContent="Esta ficha fue borrada por el administrador."}}
+   else if(!c.doc.metadata.hasPendingWrites&&!D.fichas[id]?.edit){D.fichas[id]=c.doc.data();if(id==cur)refresca()}});
+  if(primera){primera=false;const ids=new Set(s.docs.map(d=>d.id));for(const id in D.fichas)if(D.fichas[id].edit&&!ids.has(id))sube(id)}
+  save();draw()},err)}
 async function enviar(){const f=D.fichas[cur];
  const req={nom:"Nombres y apellidos",edad:"Edad",gra:"Grado",her:"Número de hermanos",v:"El estudiante vive con (marcar)",...Object.fromEntries(Q),for:"Fortalezas",deb:"Debilidades",rel:"Relación con sus compañeros",...Object.fromEntries(A.map((a,i)=>["n"+i,a[0]])),...Object.fromEntries(AS),...Object.fromEntries(AS.map(([k,t])=>["o"+k,"Describa brevemente: "+t])),cn:"Nota de conducta",cd:"Descripción de la conducta",bar:"Barrera educativa",sup:"Apoyo educativo",rec:"Recomendaciones",doc:"Nombre del docente",dni:"DNI del docente"};
  const vacio=k=>k=="v"?!(f.v0||f.v1||f.v2):!String(f[k]??"").trim(),falta=Object.keys(req).filter(vacio);
@@ -203,7 +212,7 @@ $("pub").onclick=async()=>{if(!db||!user||rol!="admin")return say("Ingrese con u
 $("del").onclick=async()=>{const nube=db&&user&&rol=="admin";
  const p=prompt(`Se borrarán la base, las notas y las fichas ${nube?"de este equipo Y de Firebase":"de este equipo"}. Contraseña:`);if(p===null)return;if(p!==CLAVE)return say("Contraseña incorrecta. No se borró nada.");
  try{if(nube)for(const c of["alumnos","fichas"])await lote((await db.collection(c).get()).docs,(b,x)=>b.delete(x.ref));localStorage.removeItem(KEY);location.reload()}catch(x){say("No se pudo borrar: "+x.message)}};
-if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();auth.onAuthStateChanged(async u=>{user=u;sesion();if(u)try{await traer()}catch(e){say("No se pudo leer Firebase. Verifique que su cuenta esté autorizada.")}})}
+if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();auth.onAuthStateChanged(async u=>{user=u;sesion();if(u)try{await traer()}catch(e){say(`No se pudo leer Firebase (${e.code||e.message}). Su UID es: ${u.uid}. Revise las reglas de Firestore y que exista el documento usuarios/${u.uid}.`)}})}
 sesion();
 draw();
 </script></body></html>
