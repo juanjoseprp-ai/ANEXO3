@@ -30,7 +30,7 @@ label.l{display:block;margin:8px 0 2px}.it{display:block;width:100%;text-align:l
 .q{border-top:1px solid #dde;padding:8px 0}.q label{margin-right:14px}
 #hoja{display:none}@media print{@page{size:A4;margin:0}body.imp{background:#fff}body.imp>*{display:none!important}body.imp>#hoja{display:block!important}#hoja img{display:block;width:210mm;height:296mm;object-fit:contain;break-inside:avoid}}
 input[type=checkbox],input[type=radio]{width:24px;height:24px;vertical-align:middle;margin:6px 4px 6px 0;accent-color:#c8102e;cursor:pointer}.b>div:first-child{font-weight:700}.falta{outline:2px solid #c8102e;background:#fdecee}
-label.l,.q>div:first-child{font-weight:700}label.l:has(+input[data-k^=o]:not([data-k^=oas])){font-weight:400}
+label.l,.q>div:first-child{font-weight:700}label.l:has(+[data-k^=o]:not([data-k^=oas])){font-weight:400}
 #list .q>div:first-child{font-weight:400}
 #list{max-height:calc(100vh - 170px);overflow:auto}@media(min-width:801px){main>section:first-child{position:sticky;top:0;align-self:start}}@media(max-width:800px){#list{max-height:45vh}}.al{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;margin:4px 0;border-radius:4px;border-left:6px solid}.al.si{background:#e3f4e5;border-color:#1b7f35;color:#10541f}.al.no{background:#fdecee;border-color:#c8102e;color:#7d0a1d}
 </style></head><body>
@@ -124,11 +124,11 @@ function abrir(id){const e=D.est.find(x=>x.id==id);if(!e)return;cur=id;
  $("form").innerHTML=`<button class="p" data-pdf="print">Imprimir ficha</button><button data-pdf="down">Descargar PDF</button>
  <p>La presente ficha consigna información sobre tu estudiante respecto de su trayectoria en el año anterior.</p>
  <h2>I. DATOS GENERALES</h2>${inp("nom","NOMBRES Y APELLIDOS")}${inp("edad","EDAD")}${inp("gra","GRADO CURSADO")}${inp("her","NÚMERO DE HERMANOS Y LUGAR QUE OCUPA")}
- <h2>II. ESTUDIANTE Y FAMILIA</h2><div class="q b"><div>El estudiante vive con (marque una o más alternativas)</div>${["Madre","Padre","Otro familiar o cuidador"].map((t,i)=>`<label><input type="checkbox" data-k="v${i}" ${f["v"+i]?"checked":""}> ${t}</label>`).join("")}${inp("ov","Observaciones")}</div>
- ${Q.map(([k,t])=>`<div class="q b"><div>${t} (marque sólo una)</div>${rad(k,k=="afe"?AF:FR)}${inp("o"+k,"Observaciones")}</div>`).join("")}
+ <h2>II. ESTUDIANTE Y FAMILIA</h2><div class="q b"><div>El estudiante vive con (marque una o más alternativas)</div>${["Madre","Padre","Otro familiar o cuidador"].map((t,i)=>`<label><input type="checkbox" data-k="v${i}" ${f["v"+i]?"checked":""}> ${t}</label>`).join("")}${inp("ov","Observaciones",1)}</div>
+ ${Q.map(([k,t])=>`<div class="q b"><div>${t} (marque sólo una)</div>${rad(k,k=="afe"?AF:FR)}${inp("o"+k,"Observaciones",1)}</div>`).join("")}
  <h2>III. ESTUDIANTE</h2>${inp("for","Fortalezas, cualidades o intereses destacados durante el año escolar",1)}${inp("deb","Debilidades, limitaciones, o necesidades (emocionales, físicas u otras) identificadas en el estudiante",1)}${inp("rel","Descripción de la relación del estudiante con sus compañeros en el aula, los recreos, y otras actividades.",1)}
  <h2>IV. ESTUDIANTE Y APRENDIZAJE</h2><p>Avance del estudiante en sus aprendizajes. Calificación y descripción de los logros obtenidos.</p>${A.map((a,i)=>inp("n"+i,a[0].toUpperCase(),1)).join("")}
- <h2>V. REPORTE DE ASISTENCIA Y PUNTUALIDAD</h2>${AS.map(([k,t])=>`<div class="q"><div>${t}</div>${rad(k,FR)}${inp("o"+k,"Describa brevemente")}</div>`).join("")}
+ <h2>V. REPORTE DE ASISTENCIA Y PUNTUALIDAD</h2>${AS.map(([k,t])=>`<div class="q"><div>${t}</div>${rad(k,FR)}${inp("o"+k,"Describa brevemente",1)}</div>`).join("")}
  <h2>VI. NOTA DE CONDUCTA</h2>${inp("cn","Nota obtenida")}${inp("cd","Descripción",1)}
  <h2>VII. BARRERAS Y APOYOS EDUCATIVOS</h2>${inp("bar","Barrera educativa que enfrenta el estudiante (describir)",1)}${inp("sup","Apoyo educativo que requiere el estudiante (describir)",1)}
  <h2>VIII. RECOMENDACIONES PARA EL NUEVO GRADO</h2>${inp("rec","Recomendaciones",1)}
