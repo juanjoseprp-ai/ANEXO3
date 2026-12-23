@@ -178,19 +178,20 @@ $("mod").onclick=async()=>{if(!D.est.length)return say("Primero cargue la base d
   z.file(`Notas_${s}.xlsx`,XLSX.write(wb,{type:"array",bookType:"xlsx"}))}
  bajar(await z.generateAsync({type:"uint8array"}),"Plantillas_de_notas.zip","application/zip")};
 $("exp").onclick=()=>bajar(JSON.stringify(D,null,1),"fichas_2026.json","application/json");
-$("badm").onclick=()=>{const a=$("adm");if(!a.hidden)return a.hidden=true;const p=prompt("Contraseña de administrador:");if(p===CLAVE)a.hidden=false;else if(p!==null)say("Contraseña incorrecta.")};
+$("badm").onclick=()=>{const a=$("adm");if(!a.hidden)return a.hidden=true;if(rol=="admin")return a.hidden=false;const p=prompt("Contraseña de administrador:");if(p===CLAVE)a.hidden=false;else if(p!==null)say("Contraseña incorrecta.")};
+const ADMIN="juanjoseprp@gmail.com",DOCENTES="docentes@anexo3-trayectoria-estudiante.firebaseapp.com";
 let db,auth,user,rol;
 async function lote(items,fn){for(let i=0;i<items.length;i+=100){const b=db.batch();items.slice(i,i+100).forEach(x=>fn(b,x));await b.commit()}}
 function sesion(){if(!db)return $("ses").textContent="Modo local (Firebase sin configurar)";
- $("ses").innerHTML=user?`${H(user.email)} <button id="out">Salir</button>`:'<input id="em" type="email" placeholder="Correo"> <input id="pw" type="password" placeholder="Contraseña"> <button id="in">Ingresar</button>';
+ $("ses").innerHTML=user?`${user.email==ADMIN?"Administrador":"Docente"} <button id="out">Salir</button>`:'<input id="pw" type="password" placeholder="Contraseña"> <button id="in">Ingresar</button>';
  if(user)$("out").onclick=async()=>{if(Object.values(D.fichas).some(f=>f.edit)&&!confirm("Hay fichas sin enviar que se perderán. ¿Salir?"))return;await auth.signOut();try{localStorage.removeItem(KEY)}catch(e){}location.reload()};
- else $("in").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>say("No se pudo ingresar. Revise correo y contraseña. Detalle: "+e.code))}
+ else{$("in").onclick=async()=>{let err;for(const m of[DOCENTES,ADMIN]){try{await auth.signInWithEmailAndPassword(m,$("pw").value);return}catch(e){err=e}}say("No se pudo ingresar. Revise la contraseña. Detalle: "+err.code)};$("pw").onkeydown=e=>{if(e.key=="Enter")$("in").click()}}}
 const relojes={};
 function sube(id){clearTimeout(relojes[id]);relojes[id]=setTimeout(async()=>{const f=D.fichas[id];if(!db||!user||!f?.edit)return;const antes=JSON.stringify(f),d={...f,por:user.email};delete d.edit;
  try{await db.collection("fichas").doc(id).set(d);if(JSON.stringify(D.fichas[id])==antes){D.fichas[id].edit=false;save()}}catch(e){say("No se pudo sincronizar: "+(e.code||e.message))}},800)}
 function refresca(){const f=D.fichas[cur];if(f)$("form").querySelectorAll("[data-k]").forEach(i=>{if(i===document.activeElement)return;const v=f[i.dataset.k];if(i.type=="checkbox")i.checked=!!v;else if(i.type=="radio")i.checked=v===i.value;else i.value=v??""})}
-async function traer(){rol=(await db.doc("usuarios/"+user.uid).get()).data()?.rol;
- const err=e=>say(`No se pudo leer Firebase (${e.code||e.message}). Su UID es: ${user.uid}. Revise las reglas y el documento usuarios/${user.uid}.`);
+async function traer(){rol=user.email==ADMIN?"admin":"docente";
+ const err=e=>say(`No se pudo leer Firebase (${e.code||e.message}). Revise que las reglas estén publicadas.`);
  db.collection("alumnos").onSnapshot(al=>{if(al.size){D.est=[];D.notas={};al.forEach(x=>{const{est,notas}=x.data();D.est.push(est);if(notas)D.notas[x.id]=notas});D.est.sort(orden)}else if(rol!="admin"){D.est=[];D.notas={}}
   save();draw();say(`Conectado en tiempo real: ${D.est.length} estudiantes.`)},err);
  let primera=true;
@@ -216,7 +217,7 @@ $("pub").onclick=async()=>{if(!db||!user||rol!="admin")return say("Ingrese con u
 $("del").onclick=async()=>{const nube=db&&user&&rol=="admin";
  const p=prompt(`Se borrarán la base, las notas y las fichas ${nube?"de este equipo Y de Firebase":"de este equipo"}. Contraseña:`);if(p===null)return;if(p!==CLAVE)return say("Contraseña incorrecta. No se borró nada.");
  try{if(nube)for(const c of["alumnos","fichas"])await lote((await db.collection(c).get()).docs,(b,x)=>b.delete(x.ref));localStorage.removeItem(KEY);location.reload()}catch(x){say("No se pudo borrar: "+x.message)}};
-if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();auth.onAuthStateChanged(async u=>{user=u;sesion();if(u)try{await traer()}catch(e){say(`No se pudo leer Firebase (${e.code||e.message}). Su UID es: ${u.uid}. Revise las reglas de Firestore y que exista el documento usuarios/${u.uid}.`)}})}
+if(window.FIREBASE_CONFIG&&window.firebase){firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();const k=new URLSearchParams(location.hash.slice(1)).get("k");if(k){history.replaceState(null,"",location.pathname);auth.signInWithEmailAndPassword(DOCENTES,k).catch(e=>say("El enlace de acceso no es válido: "+e.code))}auth.onAuthStateChanged(async u=>{user=u;sesion();if(u)try{await traer()}catch(e){say(`No se pudo leer Firebase (${e.code||e.message}). Revise que las reglas estén publicadas.`)}})}
 sesion();
 draw();
 </script></body></html>
