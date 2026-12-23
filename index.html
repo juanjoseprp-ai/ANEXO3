@@ -194,7 +194,7 @@ function refresca(){const f=D.fichas[cur];if(f)$("form").querySelectorAll("[data
 async function traer(){rol=user.email==ADMIN?"admin":"docente";
  const err=e=>say(`No se pudo leer Firebase (${e.code||e.message}). Revise que las reglas estén publicadas.`);
  db.collection("alumnos").onSnapshot(al=>{if(al.size){D.est=[];D.notas={};al.forEach(x=>{const{est,notas}=x.data();D.est.push(est);if(notas)D.notas[x.id]=notas});D.est.sort(orden)}else if(rol!="admin"){D.est=[];D.notas={}}
-  save();draw();say(`Conectado en tiempo real: ${D.est.length} estudiantes.`)},err);
+  if(cur&&D.fichas[cur]){llenar(cur);refresca()}save();draw();say(`Conectado en tiempo real: ${D.est.length} estudiantes.`)},err);
  let primera=true;
  db.collection("fichas").onSnapshot(s=>{s.docChanges().forEach(c=>{const id=c.doc.id;
    if(c.type=="removed"){delete D.fichas[id];if(id==cur){cur=null;$("form").textContent="Esta ficha fue borrada por el administrador."}}
@@ -215,7 +215,7 @@ async function enviar(){const f=D.fichas[cur];
  try{await db.collection("fichas").doc(cur).set(dato);D.fichas[cur]=dato;save();draw();abrir(cur);alert("Resultados enviados.")}
  catch(e){alert("No se pudo enviar: "+e.message)}}
 $("pub").onclick=async()=>{if(!db||!user||rol!="admin")return say("Ingrese con una cuenta de administrador de Firebase.");
- try{say("Publicando...");await lote(D.est,(b,e)=>b.set(db.collection("alumnos").doc(e.id),{est:e,notas:D.notas[e.id]||null}));say(`Publicados ${D.est.length} estudiantes con sus notas.`)}catch(x){say("No se pudo publicar: "+x.message)}};
+ try{say("Publicando...");const est=D.est,notas=D.notas,sin=est.filter(e=>!notas[e.id]).length;await lote(est,(b,e)=>b.set(db.collection("alumnos").doc(e.id),{est:e,notas:notas[e.id]||null}));say(`Publicados ${est.length} estudiantes; ${est.length-sin} con notas.`+(sin?` Faltan notas de ${sin}: cargue sus plantillas y publique de nuevo.`:""))}catch(x){say("No se pudo publicar: "+x.message)}};
 $("del").onclick=async()=>{const nube=db&&user&&rol=="admin";
  const p=prompt(`Se borrarán la base, las notas y las fichas ${nube?"de este equipo Y de Firebase":"de este equipo"}. Contraseña:`);if(p===null)return;if(p!==CLAVE)return say("Contraseña incorrecta. No se borró nada.");
  try{if(nube)for(const c of["alumnos","fichas"])await lote((await db.collection(c).get()).docs,(b,x)=>b.delete(x.ref));localStorage.removeItem(KEY);location.reload()}catch(x){say("No se pudo borrar: "+x.message)}};
