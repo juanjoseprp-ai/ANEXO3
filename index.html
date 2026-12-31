@@ -155,28 +155,43 @@ function abrir(id){const e=D.est.find(x=>x.id==id);if(!e)return;cur=id;
 
 $("form").oninput=e=>{const t=e.target,k=t.dataset.k;if(!k)return;D.fichas[cur][k]=t.type=="checkbox"?t.checked:t.value;const f=D.fichas[cur];f.edit=true;delete f.env;draw();save();sube(cur)};
 
-async function pdf(id){const{PDFDocument,StandardFonts}=PDFLib,f=D.fichas[id],doc=await PDFDocument.load(PDF),font=await doc.embedFont(StandardFonts.Helvetica),P=doc.getPages();
- const box=(p,x0,y0,x1,y1,txt)=>{txt=String(txt??"").replace(/\s+/g," ").replace(/[^\x20-\x7E\xA0-\xFF]/g,"").trim();if(!txt)return;
-  const w=x1-x0-6;let s=10,L;
-  for(;;s-=.5){L=[""];for(const word of txt.split(" ")){const t=(L.at(-1)+" "+word).trim();font.widthOfTextAtSize(t,s)<=w||!L.at(-1)?L[L.length-1]=t:L.push(word)}
-   if(L.length*s*1.1<=y1-y0-3||s<=4.5)break}
-  const max=Math.floor((y1-y0-3)/(s*1.1));if(L.length>max){L=L.slice(0,max);L[max-1]+="..."}
-  L.forEach((l,i)=>P[p].drawText(l,{x:x0+3,y:P[p].getHeight()-y0-2-s-i*s*1.1,size:s,font}))};
- const X=(p,x,y)=>P[p].drawText("X",{x,y:P[p].getHeight()-y,size:13,font});
- [["nom",219,242],["edad",242,265],["gra",265,289],["her",289,317]].forEach(([k,a,b])=>box(0,246,a,538,b,f[k]));
- const Y=[363,403,453,515,589,662],C=[168,263,363,443];
- [0,1,2].forEach(i=>f["v"+i]&&X(0,C[i+1]-18,Y[1]-6));box(0,443,Y[0],538,Y[1],f.ov);
- Q.forEach(([k],r)=>{if(f[k]!=null)X(0,C[+f[k]+1]-18,Y[r+2]-6);box(0,443,Y[r+1],538,Y[r+2],f["o"+k])});
- box(0,58,713,541,750,f.for);box(1,58,132,541,166,f.deb);box(1,58,205,541,240,f.rel);
- const R=[300,318,347,365,394,411,429,446,475,493,510,533];A.forEach((a,i)=>box(1,189,R[i],485,R[i+1],f["n"+i]));
- const T=[594,634,673,735],AX=[175,252,335];AS.forEach(([k],r)=>{if(f[k]!=null)X(1,AX[f[k]],(T[r]+T[r+1])/2+5);box(1,378,T[r],485,T[r+1],f["o"+k])});
- box(2,59,140,136,163,f.cn);box(2,136,140,486,163,f.cd);box(2,58,209,541,236,f.bar);box(2,58,262,541,288,f.sup);box(2,58,320,541,346,f.rec);
- const pg=P[2],H3=pg.getHeight();pg.drawRectangle({x:90,y:H3-495,width:420,height:70,color:PDFLib.rgb(1,1,1)});
- const s=firma(D.est.find(x=>x.id==id)?.sec),quien=[f.doc,f.dni];
- if(s){const im=await doc.embedPng(s.img),k=Math.min(220/im.width,75/im.height);pg.drawImage(im,{x:298-im.width*k/2,y:H3-447,width:im.width*k,height:im.height*k})}
- pg.drawLine({start:{x:173,y:H3-448},end:{x:423,y:H3-448},thickness:.8});
- quien.forEach((v,i)=>{const t=String(v??"").replace(/[^\x20-\x7E\xA0-\xFF]/g,"").trim();if(t)pg.drawText(t,{x:298-font.widthOfTextAtSize(t,11)/2,y:H3-462-i*15,size:11,font})});
- return doc.save()}
+async function pdf(id){const L=PDFLib,f=D.fichas[id],src=await L.PDFDocument.load(PDF),out=await L.PDFDocument.create(),font=await out.embedFont(L.StandardFonts.Helvetica);
+ const P=await out.embedPdf(src,[0,1,2]),W=P[0].width,H=P[0].height,S=10,TOP=80,FIN=790;let pg,y,num;
+ const trozo=(n,a,b,d,h)=>{const sy=h/(b-a);pg.pushOperators(L.pushGraphicsState(),L.rectangle(0,H-d-h,W,h),L.clip(),L.endPath());pg.drawPage(P[n],{x:0,y:H-d-(H-a)*sy,width:W,height:H*sy});pg.pushOperators(L.popGraphicsState())};
+ const hoja=()=>{pg=out.addPage([W,H]);trozo(num,0,TOP,0,TOP);trozo(num,FIN,H,FIN,H-FIN);y=TOP};
+ const limpio=t=>String(t??"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—•]/g,"-").replace(/…/g,"...").replace(/[\t\r]/g," ").replace(/[^\n\x20-\x7E\xA0-\xFF]/g,"").trim();
+ const ancho=(t,s=S)=>font.widthOfTextAtSize(t,s);
+ const lineas=(txt,w,z)=>{const r=[];for(const par of limpio(txt).split(/\n+/)){let l=[];for(let p of par.split(" ").filter(Boolean)){
+   while(ancho(p,z)>w){let i=p.length;while(i>1&&ancho(p.slice(0,i),z)>w)i--;if(l.length){r.push({p:l});l=[]}r.push({p:[p.slice(0,i)]});p=p.slice(i)}
+   if(l.length&&ancho([...l,p].join(" "),z)>w){r.push({p:l,j:true});l=[]}l.push(p)}if(l.length)r.push({p:l})}return r};
+ const escribe=(l,x,top,w,z)=>{const base=H-top-z;if(!l.j||l.p.length<2)return pg.drawText(l.p.join(" "),{x,y:base,size:z,font});
+  const e=(w-l.p.reduce((s,p)=>s+ancho(p,z),0))/(l.p.length-1);if(e>ancho(" ",z)*4)return pg.drawText(l.p.join(" "),{x,y:base,size:z,font});for(const p of l.p){pg.drawText(p,{x,y:base,size:z,font});x+=ancho(p,z)+e}};
+ // t: inicio, e: fin del tramo, bd: borde inferior de la casilla; celdas: [x0,x1,inicio del texto,texto]
+ const bloque=(t,e,bd,celdas=[],marcas=[])=>{let C=celdas.map(([x0,x1,y0,txt,z=S])=>({x0,x1,y0,z,lh:z*1.17,l:lineas(txt,x1-x0-8,z)})),primero=true;
+  for(;;){const nat=e-t,extra=Math.max(0,...C.map(c=>c.l.length*c.lh+5-(bd-c.y0)));
+   let ex=extra;if(y+nat+extra>FIN){if(nat+extra<=FIN-TOP){hoja();continue}ex=FIN-y-nat;if(ex<0||C.some(c=>c.l.length&&Math.floor((bd-c.y0+ex-5)/c.lh)<1)){hoja();continue}}
+   const s=bd-1.3;trozo(num,t+.7,s,y,s-t-.7);if(ex>0)trozo(num,s,s+.3,y+s-t-.7,ex+.3);trozo(num,s,e+.7,y+s-t-.7+ex,e+.7-s);
+   for(const c of C){const n=Math.floor((bd-c.y0+ex-5)/c.lh+.001);c.l.splice(0,Math.max(0,n)).forEach((l,i)=>escribe(l,c.x0+4,y+c.y0-t+3+i*c.lh,c.x1-c.x0-8,c.z))}
+   if(primero)for(const[x,my]of marcas)pg.drawText("X",{x,y:H-(y+my-t),size:13,font});primero=false;
+   y+=nat+ex;if(!C.some(c=>c.l.length))return;hoja()}};
+ num=0;hoja();bloque(80,218.3,218.3);
+ [["nom",218.3,242],["edad",242,265.4],["gra",265.4,289],["her",289,314.9]].forEach(([k,a,b])=>bloque(a,b,b,[[246,538,a,f[k]]]));
+ const C=[168,263,363,443],Y=[363,403,453,515,589,662],X=(k,abajo)=>f[k]!=null&&f[k]!==""?[[C[+f[k]+1]-18,abajo-6]]:[];
+ bloque(314.9,402.5,402.5,[[443,538,363,f.ov]],[0,1,2].filter(i=>f["v"+i]).map(i=>[C[i+1]-18,397]));
+ Q.forEach(([k],r)=>bloque(Y[r+1],Y[r+2],Y[r+2],[[443,538,Y[r+1],f["o"+k]]],X(k,Y[r+2])));
+ bloque(662,752,743.8,[[58,541,709.2,f.for]]);
+ num=1;hoja();bloque(80,168,165.4,[[58,541,130.8,f.deb]]);bloque(168,242,238.7,[[58,541,204.1,f.rel]]);
+ const R=[300.7,318.3,347.3,364.7,393.7,411.1,428.7,446.1,475.1,492.5,510.1,532.7];
+ A.forEach((a,i)=>bloque(i?R[i]:242,R[i+1],R[i+1],[[189,485,R[i],f["n"+i],8]]));
+ const T=[594,634,673,735],AX=[175,252,335];
+ AS.forEach(([k],r)=>bloque(r?T[r]:532.7,T[r+1],T[r+1],[[378,485,T[r],f["o"+k]]],f[k]!=null&&f[k]!==""?[[AX[f[k]],(T[r]+T[r+1])/2+5]]:[]));
+ num=2;hoja();bloque(80,165,162.1,[[59,136,138.4,f.cn],[136,486,138.4,f.cd]]);
+ bloque(165,238,234.7,[[58,541,208.1,f.bar]]);bloque(238,290,287.3,[[58,541,260.6,f.sup]]);bloque(290,348,344.3,[[58,541,317.7,f.rec]]);
+ if(y+150>FIN)hoja();const s=firma(D.est.find(x=>x.id==id)?.sec),ly=y+100;
+ if(s){const im=await out.embedPng(s.img),k=Math.min(220/im.width,75/im.height);pg.drawImage(im,{x:298-im.width*k/2,y:H-ly+1,width:im.width*k,height:im.height*k})}
+ pg.drawLine({start:{x:173,y:H-ly},end:{x:423,y:H-ly},thickness:.8});
+ [f.doc,f.dni].forEach((v,i)=>{const t=limpio(v);if(t)pg.drawText(t,{x:298-font.widthOfTextAtSize(t,11)/2,y:H-ly-14-i*15,size:11,font})});
+ return out.save()}
 async function imprimir(id){say("Preparando impresión...");
  const doc=await pdfjsLib.getDocument({data:await pdf(id),standardFontDataUrl:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/"}).promise,hoja=$("hoja");hoja.innerHTML="";
  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:2.5}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;
